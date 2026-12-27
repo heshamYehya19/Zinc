@@ -1,0 +1,248 @@
+import { sayings, secretWords, situations } from '@/data/content';
+
+export type GameId = 'mathal' | 'maththil' | 'ihki';
+export type TeamIndex = 0 | 1;
+export type MarkResult = 'got' | 'wrong' | 'slip' | 'skip';
+
+export interface GameInfo {
+  id: GameId;
+  name: string;
+  tagline: string;
+  image: string;
+  imageBg: string;
+  steps: string[];
+  passHint: string;
+}
+
+export const SAYINGS_PER_TURN = 5;
+export const TURN_SECONDS = 60;
+// Three turns each uses 30 sayings, the size of the current list.
+export const TURN_OPTIONS = [1, 2, 3];
+
+const image = (name: string) => `${import.meta.env.BASE_URL}images/${name}.jpg`;
+
+export const HERO_IMAGE = image('hero-gathering');
+export const WIN_IMAGE = image('win-dabke');
+
+export const GAMES: GameInfo[] = [
+  {
+    id: 'mathal',
+    name: 'كمّل المثل',
+    tagline: 'ستّي حافظتهم كلهم. وإنتو؟',
+    image: image('game-mathal'),
+    imageBg: 'bg-muted',
+    steps: [
+      'واحد من الفريق بقرأ أول المثل بصوت عالي.',
+      'الفريق بكمّله قبل ما تكشفوا الجواب.',
+      'خمس أمثال بكل دور، وكل مثل صح بنقطة.',
+    ],
+    passHint: 'اللي ماسك التلفون بقرأ، والكل بجاوب.',
+  },
+  {
+    id: 'maththil',
+    name: 'مثّلها',
+    tagline: 'ولا كلمة! إيديك ووجهك وبس.',
+    image: image('game-maththil'),
+    imageBg: 'bg-accent',
+    steps: [
+      'واحد بمسك التلفون وبشوف الموقف لحاله.',
+      'بمثّله لفريقه بدون ولا كلمة، ولا حتى همسة.',
+      'معكم ٦٠ ثانية. عرفوها؟ نقطة. صعبة؟ طنّشوها وخذوا غيرها.',
+    ],
+    passHint: 'اللي بده يمثّل بس هو اللي بشوف الشاشة.',
+  },
+  {
+    id: 'ihki',
+    name: 'احكيها بدون ما تحكيها',
+    tagline: 'الكلمة على راس لسانك، وممنوع تطلع.',
+    image: image('game-ihki'),
+    imageBg: 'bg-card',
+    steps: [
+      'واحد بمسك التلفون وبوصف الكلمة السرية لفريقه.',
+      'ممنوع يحكي الكلمة نفسها ولا أي كلمة من الممنوعات اللي تحتها.',
+      'معكم ٦٠ ثانية. عرفوها؟ نقطة إلكم. زلّ لسانه؟ بتنقص نقطة.',
+    ],
+    passHint: 'اللي بده يوصف بس هو اللي بشوف الشاشة. والفريق الثاني يفتّح ذانه.',
+  },
+];
+
+export const findGame = (id: string | undefined) =>
+  GAMES.find((game) => game.id === id);
+
+/* ---------- Arabic text helpers ---------- */
+
+export const digits = (value: number) =>
+  `${value < 0 ? '\u2212' : ''}${Math.abs(value)}`.replace(
+    /\d/g,
+    (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)],
+  );
+
+export function pointsText(points: number): string {
+  if (points < 0) return `ناقص ${pointsText(-points)}`;
+  if (points === 0) return 'ولا نقطة';
+  if (points === 1) return 'نقطة وحدة';
+  if (points === 2) return 'نقطتين';
+  return `${digits(points)} ${points <= 10 ? 'نقاط' : 'نقطة'}`;
+}
+
+export function turnsText(turns: number): string {
+  if (turns === 1) return 'دور واحد';
+  if (turns === 2) return 'دورين';
+  return `${digits(turns)} أدوار`;
+}
+
+/* ---------- Setup, remembered between visits ---------- */
+
+export interface Setup {
+  teamA: string;
+  teamB: string;
+  turns: number;
+}
+
+export const NAME_PAIRS: [string, string][] = [
+  ['دار عمي', 'دار خالي'],
+  ['الكبار', 'الزغار'],
+  ['الشباب', 'الصبايا'],
+  ['جماعة المنسف', 'جماعة المقلوبة'],
+  ['أهل الشاي', 'أهل القهوة'],
+];
+
+export const DEFAULT_SETUP: Setup = {
+  teamA: NAME_PAIRS[0][0],
+  teamB: NAME_PAIRS[0][1],
+  turns: 2,
+};
+
+const STORAGE_KEY = 'lamma-setup';
+
+export function loadSetup(): Setup {
+  try {
+    const saved = JSON.parse(
+      localStorage.getItem(STORAGE_KEY) ?? 'null',
+    ) as Partial<Setup> | null;
+    if (!saved) return DEFAULT_SETUP;
+    return {
+      teamA:
+        typeof saved.teamA === 'string' && saved.teamA
+          ? saved.teamA
+          : DEFAULT_SETUP.teamA,
+      teamB:
+        typeof saved.teamB === 'string' && saved.teamB
+          ? saved.teamB
+          : DEFAULT_SETUP.teamB,
+      turns: TURN_OPTIONS.includes(Number(saved.turns))
+        ? Number(saved.turns)
+        : DEFAULT_SETUP.turns,
+    };
+  } catch {
+    return DEFAULT_SETUP;
+  }
+}
+
+// Kept in memory too, so names survive when storage is blocked.
+let current: Setup | null = null;
+
+export const getSetup = () => (current ??= loadSetup());
+
+export function saveSetup(setup: Setup) {
+  current = setup;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(setup));
+  } catch {
+    // Private browsing: the in-memory copy is enough.
+  }
+}
+
+/* ---------- Decks ---------- */
+
+const deckSizes: Record<GameId, number> = {
+  mathal: sayings.length,
+  maththil: situations.length,
+  ihki: secretWords.length,
+};
+
+const seen: Record<GameId, Set<number>> = {
+  mathal: new Set(),
+  maththil: new Set(),
+  ihki: new Set(),
+};
+
+function shuffle(items: number[]): number[] {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+/** Full shuffled deck: cards not seen in earlier matches come first. */
+export function buildDeck(game: GameId): number[] {
+  const all = Array.from({ length: deckSizes[game] }, (_, i) => i);
+  return [
+    ...shuffle(all.filter((i) => !seen[game].has(i))),
+    ...shuffle(all.filter((i) => seen[game].has(i))),
+  ];
+}
+
+export const markSeen = (game: GameId, card: number) => seen[game].add(card);
+
+export function cardTitle(game: GameId, card: number): string {
+  if (game === 'mathal') return `${sayings[card].start} ${sayings[card].end}`;
+  if (game === 'maththil') return situations[card];
+  return secretWords[card].word;
+}
+
+/* ---------- Sound ---------- */
+
+let audio: AudioContext | null = null;
+
+const TUNES: Record<string, [number, number][]> = {
+  good: [
+    [660, 0],
+    [880, 0.09],
+  ],
+  bad: [
+    [220, 0],
+    [165, 0.12],
+  ],
+  skip: [[400, 0]],
+  end: [
+    [520, 0],
+    [520, 0.18],
+    [390, 0.36],
+  ],
+};
+
+/** iOS only allows audio that was first opened inside a tap. */
+export function unlockAudio() {
+  try {
+    audio ??= new AudioContext();
+    void audio.resume();
+  } catch {
+    // No audio support: stay silent.
+  }
+}
+
+/** Short synthesised cues. */
+export function play(tune: 'good' | 'bad' | 'skip' | 'end') {
+  try {
+    audio ??= new AudioContext();
+    void audio.resume();
+    const start = audio.currentTime;
+    for (const [frequency, delay] of TUNES[tune]) {
+      const osc = audio.createOscillator();
+      const gain = audio.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = frequency;
+      gain.gain.setValueAtTime(0.25, start + delay);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + delay + 0.22);
+      osc.connect(gain).connect(audio.destination);
+      osc.start(start + delay);
+      osc.stop(start + delay + 0.24);
+    }
+    if (tune === 'end') navigator.vibrate?.([200, 100, 200]);
+  } catch {
+    // The game is fully playable without sound.
+  }
+}
