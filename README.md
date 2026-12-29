@@ -3,7 +3,7 @@
 A Jordanian Arabic party game, built for the Build Local, Ship Live sprint.
 
 - **اللمّة**: family mode on one phone (كمّل المثل، مثّلها، احكيها بدون ما تحكيها). Built.
-- **تحدي اليوم**: daily solo challenge. Coming next.
+- **تحدي اليوم**: daily solo challenge. Built.
 - **مع الصحاب**: online rooms with friends. Coming next.
 
 The game content is in `artifacts/lamma/src/data/content.ts`.

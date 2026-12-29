@@ -1,24 +1,44 @@
 import { useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Check } from 'lucide-react';
 import { Link } from 'wouter';
 import { WovenBand } from '@/components/lamma/woven';
+import { ammanDate } from '@/lib/daily';
+import {
+  currentStreak,
+  daysText,
+  getResult,
+  loadProgress,
+} from '@/lib/daily-session';
 import { HERO_IMAGE } from '@/lib/lamma';
 
-const COMING = [
-  {
-    id: 'daily',
-    name: 'تحدي اليوم',
-    text: 'لحالك مع فنجان القهوة. تحدي جديد كل يوم.',
-  },
-  {
-    id: 'friends',
-    name: 'مع الصحاب',
-    text: 'كل واحد بداره، واللعبة وحدة.',
-  },
-];
+/** One line about where today's challenge stands on this phone. */
+function dailyStatus() {
+  const today = ammanDate();
+  const streak = currentStreak(today);
+  if (getResult(today)) {
+    return {
+      done: true,
+      text:
+        streak > 1
+          ? `خلّصته اليوم، وصرت ${daysText(streak)} ورا بعض`
+          : 'خلّصته اليوم. شوف نتيجتك',
+    };
+  }
+  if (loadProgress(today).wordTries > 0) {
+    return { done: false, text: 'بلّشته وما خلّصته. كمّله' };
+  }
+  return {
+    done: false,
+    text:
+      streak > 0
+        ? `إلك ${daysText(streak)} ورا بعض، لا تقطعها`
+        : 'لحالك مع فنجان القهوة. تحدي جديد كل يوم',
+  };
+}
 
 export default function Home() {
   const [revealed, setRevealed] = useState(false);
+  const [daily] = useState(dailyStatus);
 
   return (
     <main className="min-h-[100dvh] md:grid md:grid-cols-2">
@@ -56,6 +76,26 @@ export default function Home() {
           </div>
         </Link>
 
+        <Link
+          href="/daily"
+          data-testid="link-play-daily"
+          className="mt-3 flex items-center justify-between gap-4 rounded-3xl bg-accent px-5 py-4 text-accent-foreground shadow-[inset_0_-6px_0_rgb(48_18_31/0.16)] transition-transform hover:-translate-y-1 active:translate-y-0.5"
+        >
+          <div>
+            <div className="font-display text-3xl">تحدي اليوم</div>
+            <div className="mt-1" data-testid="text-daily-status">
+              {daily.text}
+            </div>
+          </div>
+          <div className="grid size-12 shrink-0 place-items-center rounded-full bg-foreground text-card">
+            {daily.done ? (
+              <Check className="size-6" strokeWidth={3} aria-hidden="true" />
+            ) : (
+              <ArrowLeft className="size-6" strokeWidth={3} aria-hidden="true" />
+            )}
+          </div>
+        </Link>
+
         <section className="mt-9" aria-labelledby="taste-title">
           <h2 id="taste-title" className="font-semibold">
             عالسريع، كمّلها:
@@ -83,24 +123,19 @@ export default function Home() {
           </button>
         </section>
 
-        <section className="mt-9" aria-label="ألعاب جاية عالطريق">
-          <ul className="divide-y-2 divide-foreground/20 border-t-2 border-foreground/20">
-            {COMING.map((mode) => (
-              <li
-                key={mode.id}
-                className="flex items-center justify-between gap-4 py-4"
-                data-testid={`status-mode-${mode.id}`}
-              >
-                <div>
-                  <h2 className="font-display text-2xl">{mode.name}</h2>
-                  <p className="text-muted-foreground">{mode.text}</p>
-                </div>
-                <span className="shrink-0 rounded-full border-2 border-foreground px-3 py-1 text-sm font-bold">
-                  قريباً
-                </span>
-              </li>
-            ))}
-          </ul>
+        <section
+          className="mt-9 flex items-center justify-between gap-4 border-t-2 border-foreground/20 py-4"
+          data-testid="status-mode-friends"
+        >
+          <div>
+            <h2 className="font-display text-2xl">مع الصحاب</h2>
+            <p className="text-muted-foreground">
+              كل واحد بداره، واللعبة وحدة.
+            </p>
+          </div>
+          <span className="shrink-0 rounded-full border-2 border-foreground px-3 py-1 text-sm font-bold">
+            قريباً
+          </span>
         </section>
       </div>
     </main>

@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import Daily from '@/pages/daily';
 import Home from '@/pages/home';
 import NotFound from '@/pages/not-found';
 import Play from '@/pages/play';
@@ -23,6 +24,7 @@ function Router() {
     <RoutedErrorBoundary>
       <Switch>
         <Route path="/" component={Home} />
+        <Route path="/daily" component={Daily} />
         <Route path="/lamma" component={Setup} />
         <Route path="/lamma/:game" component={Play} />
         <Route component={NotFound} />

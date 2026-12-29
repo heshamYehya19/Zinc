@@ -22,6 +22,7 @@ export const TURN_OPTIONS = [1, 2, 3];
 const image = (name: string) => `${import.meta.env.BASE_URL}images/${name}.jpg`;
 
 export const HERO_IMAGE = image('hero-gathering');
+export const DAILY_IMAGE = image('daily-coffee');
 export const WIN_IMAGE = image('win-dabke');
 
 export const GAMES: GameInfo[] = [

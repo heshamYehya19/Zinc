@@ -1,6 +1,6 @@
-# [Project name]
+# اللمّة (Lamma)
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+Jordanian Arabic party game for the Zinc "Build Local, Ship Live" hackathon (games track, submit by 10 Jan).
 
 ## Run & Operate
 
@@ -30,11 +30,12 @@ _Populate as you build — non-obvious choices a reader couldn't infer from the 
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+Family pass-the-phone mode (built), daily solo challenge (built, content in `src/data/daily.ts`), online friends mode (planned). Game content: `artifacts/lamma/src/data/content.ts`.
 
 ## User preferences
 
-_Populate as you build — explicit user instructions worth remembering across sessions._
+- All visible text in Jordanian dialect, RTL.
+- Keep the code in the public GitHub repo heshamYehya19/Zinc (uploaded through the GitHub integration; never include `attached_assets/`, `.local/` or secrets).
 
 ## Gotchas
 
