@@ -14,6 +14,9 @@ export interface Progress {
   wordSolved: boolean;
   /** Moved on from the word to the expression. */
   onExpression: boolean;
+  /** Saved as soon as it is answered, so a reload gives no second go. */
+  expressionCorrect?: boolean;
+  onQuestion?: boolean;
 }
 
 const KEY = 'lamma-daily-progress';
@@ -41,6 +44,10 @@ export function loadProgress(date: string): Progress {
       onExpression: false,
     };
     progress.onExpression = saved.onExpression === true && isWordDone(progress);
+    if (typeof saved.expressionCorrect === 'boolean') {
+      progress.expressionCorrect = saved.expressionCorrect;
+      progress.onQuestion = saved.onQuestion === true;
+    }
     return progress;
   } catch {
     return FRESH;
@@ -126,6 +133,9 @@ export function shareText(
     `اللمّة، تحدي اليوم رقم ${digits(number)}`,
     `ترتيب الكلمة: ${wordResultText(result)}`,
     `معنى الحكي: ${expressionResultText(result)}`,
+    ...(result.questionCorrect === undefined
+      ? []
+      : [`السؤال العام: ${result.questionCorrect ? 'صح' : 'غلط'}`]),
     ...(streak > 1 ? [`${daysText(streak)} ورا بعض`] : []),
     'فرجيني شطارتك:',
     url,

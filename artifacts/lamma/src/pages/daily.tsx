@@ -40,9 +40,13 @@ export default function DailyPage() {
   const [showResult, setShowResult] = useState(() => result !== undefined);
   const [picked, setPicked] = useState<string | null>(null);
 
+  const [pickedAnswer, setPickedAnswer] = useState<string | null>(null);
+
   const screen = showResult
     ? 'result'
-    : progress.onExpression
+    : progress.onQuestion
+      ? 'question'
+      : progress.onExpression
       ? 'expression'
       : 'word';
 
@@ -83,15 +87,25 @@ export default function DailyPage() {
 
   const answer = (option: string) =>
     step(() => {
-      if (picked !== null) return;
+      if (progress.expressionCorrect !== undefined) return;
       const expressionCorrect = option === puzzle.answer;
       play(expressionCorrect ? 'good' : 'bad');
       setPicked(option);
+      update({ ...progress, expressionCorrect });
+    });
+
+  const answerQuestion = (option: string) =>
+    step(() => {
+      if (pickedAnswer !== null) return;
+      const questionCorrect = option === puzzle.questionAnswer;
+      play(questionCorrect ? 'good' : 'bad');
+      setPickedAnswer(option);
       setResult(
         finishDay(date, {
           wordSolved: progress.wordSolved,
           wordTries: progress.wordTries,
-          expressionCorrect,
+          expressionCorrect: progress.expressionCorrect === true,
+          questionCorrect,
         }),
       );
     });
@@ -138,11 +152,37 @@ export default function DailyPage() {
               step(() => update({ ...progress, onExpression: true }))
             }
           />
-        ) : (
-          <ExpressionStep
-            puzzle={puzzle}
+        ) : screen === 'expression' ? (
+          <ChoiceStep
+            key="expression"
+            step="الخطوة الثانية"
+            lead="شو يعني"
+            prompt={puzzle.expression}
+            big
+            options={puzzle.options}
+            answer={puzzle.answer}
             picked={picked}
+            answered={progress.expressionCorrect !== undefined}
+            correct={progress.expressionCorrect === true}
+            nextLabel="يلا عالسؤال الأخير"
             onPick={answer}
+            onNext={() =>
+              step(() => update({ ...progress, onQuestion: true }))
+            }
+          />
+        ) : (
+          <ChoiceStep
+            key="question"
+            step="الخطوة الثالثة والأخيرة"
+            lead="سؤال عام"
+            prompt={puzzle.question}
+            options={puzzle.questionOptions}
+            answer={puzzle.questionAnswer}
+            picked={pickedAnswer}
+            answered={pickedAnswer !== null}
+            correct={pickedAnswer === puzzle.questionAnswer}
+            nextLabel="شوف نتيجتك"
+            onPick={answerQuestion}
             onNext={() => step(() => setShowResult(true))}
           />
         )}
@@ -183,7 +223,7 @@ function WordStep({
   return (
     <>
       <div className="mt-7">
-        <p className="font-semibold">الخطوة الأولى من ثنتين</p>
+        <p className="font-semibold">الخطوة الأولى من تلاتة</p>
         <h2 className="font-display mt-1 text-5xl">لمّ الحروف</h2>
         <p className="mt-3 text-xl" data-testid="text-hint">
           <span className="font-bold text-destructive">الغمزة:</span>{' '}
@@ -343,46 +383,63 @@ function WordStep({
   );
 }
 
-/* ---------- Step 2: what does it mean ---------- */
+/* ---------- Steps 2 and 3: pick one of four ---------- */
 
-function ExpressionStep({
-  puzzle,
+function ChoiceStep({
+  step,
+  lead,
+  prompt,
+  big,
+  options,
+  answer,
   picked,
+  answered,
+  correct,
+  nextLabel,
   onPick,
   onNext,
 }: {
-  puzzle: Puzzle;
+  step: string;
+  lead: string;
+  prompt: string;
+  big?: boolean;
+  options: string[];
+  answer: string;
   picked: string | null;
+  answered: boolean;
+  correct: boolean;
+  nextLabel: string;
   onPick: (option: string) => void;
   onNext: () => void;
 }) {
-  const answered = picked !== null;
-
   return (
     <>
       <div className="mt-7">
-        <p className="font-semibold">الخطوة الثانية والأخيرة</p>
+        <p className="font-semibold">{step}</p>
         <h2 className="mt-1">
-          <span className="font-display block text-3xl">شو يعني</span>
+          <span className="font-display block text-3xl">{lead}</span>
           <span
-            className="font-display mt-1 block text-[clamp(3.5rem,17vw,5.5rem)] !leading-tight text-primary"
-            data-testid="text-expression"
+            className={cn(
+              'font-display mt-1 block !leading-tight text-primary',
+              big ? 'text-[clamp(3.5rem,17vw,5.5rem)]' : 'text-4xl',
+            )}
+            data-testid="text-prompt"
           >
-            {puzzle.expression}
+            {prompt}
           </span>
         </h2>
         <p className="mt-2 min-h-7 text-lg font-semibold" role="status">
           {!answered
             ? 'إلك محاولة وحدة، فكّر قبل ما تكبس.'
-            : picked === puzzle.answer
+            : correct
               ? 'صح عليك!'
-              : `لأ، معناها: ${puzzle.answer}`}
+              : `لأ، الجواب: ${answer}`}
         </p>
       </div>
 
       <ul className="my-auto space-y-3 py-6">
-        {puzzle.options.map((option, index) => {
-          const right = answered && option === puzzle.answer;
+        {options.map((option, index) => {
+          const right = answered && option === answer;
           const wrong = answered && option === picked && !right;
           return (
             <li key={option}>
@@ -430,7 +487,7 @@ function ExpressionStep({
             data-testid="button-show-result"
             className={btn('red', 'min-h-16 w-full text-xl')}
           >
-            شوف نتيجتك
+            {nextLabel}
           </button>
         )}
       </div>
@@ -440,7 +497,7 @@ function ExpressionStep({
 
 /* ---------- Result ---------- */
 
-const HEADLINES = ['بكرا بتعوّضها', 'مش بطّال!', 'يا سلام عليك!'];
+const HEADLINES = ['بكرا بتعوّضها', 'بداية منيحة', 'مش بطّال!', 'يا سلام عليك!'];
 
 const SHARE_MESSAGE: Partial<Record<ShareOutcome, string>> = {
   copied: 'انتسخت النتيجة. الصقها وين ما بدك.',
@@ -459,7 +516,14 @@ function Result({
   const [outcome, setOutcome] = useState<ShareOutcome | null>(null);
   const streak = currentStreak(date);
   const text = shareText(puzzle.number, result, streak);
-  const score = Number(result.wordSolved) + Number(result.expressionCorrect);
+  const parts = [
+    result.wordSolved,
+    result.expressionCorrect,
+    ...(result.questionCorrect === undefined ? [] : [result.questionCorrect]),
+  ];
+  const right = parts.filter(Boolean).length;
+  // Older two-step days top out on the best headline too.
+  const score = right === parts.length ? 3 : right;
 
   const rows = [
     {
@@ -476,6 +540,17 @@ function Result({
       good: result.expressionCorrect,
       label: expressionResultText(result),
     },
+    ...(result.questionCorrect === undefined
+      ? []
+      : [
+          {
+            id: 'question',
+            title: puzzle.questionAnswer,
+            note: puzzle.question,
+            good: result.questionCorrect,
+            label: result.questionCorrect ? 'صح' : 'غلط',
+          },
+        ]),
   ];
 
   return (

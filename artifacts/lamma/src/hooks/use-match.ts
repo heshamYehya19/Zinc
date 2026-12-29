@@ -1,6 +1,7 @@
 import { useReducer } from 'react';
 import {
   SAYINGS_PER_TURN,
+  isRevealGame,
   type GameId,
   type MarkResult,
   type TeamIndex,
@@ -67,14 +68,14 @@ function reducer(state: MatchState, action: MatchAction): MatchState {
     case 'mark': {
       // `pos` ties the tap to the card it was made on, so one card scores once.
       if (state.phase !== 'play' || action.pos !== state.pos) return state;
-      if (state.game === 'mathal' && !state.revealed) return state;
+      if (isRevealGame(state.game) && !state.revealed) return state;
       const scores: [number, number] = [...state.scores];
       scores[activeTeam(state)] += POINTS[action.result];
       const log = [
         ...state.log,
         { card: currentCard(state), result: action.result },
       ];
-      const done = state.game === 'mathal' && log.length >= SAYINGS_PER_TURN;
+      const done = isRevealGame(state.game) && log.length >= SAYINGS_PER_TURN;
       return {
         ...state,
         scores,

@@ -14,6 +14,7 @@ import {
 import {
   DEFAULT_SETUP,
   GAMES,
+  LEVELS,
   NAME_PAIRS,
   TURN_OPTIONS,
   getSetup,
@@ -33,12 +34,14 @@ const clean = (values: Setup): Setup => ({
   teamA: values.teamA.trim() || DEFAULT_SETUP.teamA,
   teamB: values.teamB.trim() || DEFAULT_SETUP.teamB,
   turns: values.turns,
+  level: values.level,
 });
 
 export default function SetupPage() {
   const [, setLocation] = useLocation();
   const form = useForm<Setup>({ defaultValues: getSetup() });
   const turns = form.watch('turns');
+  const level = form.watch('level');
   const pair = useRef(0);
 
   const suggestNames = () => {
@@ -155,6 +158,30 @@ export default function SetupPage() {
                         data-testid={`radio-turns-${option}`}
                       />
                       {turnsText(option)}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+
+              <fieldset>
+                <legend className="font-display text-2xl">
+                  قديش بدكم الصعوبة؟
+                </legend>
+                <div className="mt-2 grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1.5">
+                  {LEVELS.map((option) => (
+                    <label
+                      key={option.id}
+                      className="flex min-h-12 cursor-pointer items-center justify-center rounded-xl text-center font-bold has-[:checked]:bg-foreground has-[:checked]:text-card has-[:focus-visible]:outline-3"
+                    >
+                      <input
+                        type="radio"
+                        name="level"
+                        className="sr-only"
+                        checked={level === option.id}
+                        onChange={() => form.setValue('level', option.id)}
+                        data-testid={`radio-level-${option.id}`}
+                      />
+                      {option.name}
                     </label>
                   ))}
                 </div>

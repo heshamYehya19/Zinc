@@ -6,7 +6,6 @@ import { LeaveDialog } from '@/components/lamma/leave-dialog';
 import { ScoreBar } from '@/components/lamma/score-bar';
 import { TeaTimer } from '@/components/lamma/tea-timer';
 import { WovenBand, WovenCover } from '@/components/lamma/woven';
-import { sayings, secretWords, situations } from '@/data/content';
 import { useCountdown } from '@/hooks/use-countdown';
 import {
   POINTS,
@@ -18,6 +17,10 @@ import {
 import { useWakeLock } from '@/hooks/use-wake-lock';
 import {
   HERO_IMAGE,
+  LEVELS,
+  POOLS,
+  isRevealGame,
+  type Level,
   SAYINGS_PER_TURN,
   TURN_SECONDS,
   WIN_IMAGE,
@@ -60,8 +63,8 @@ function Match({ game }: { game: GameInfo }) {
   }, [phase]);
 
   useEffect(() => {
-    if (phase === 'play') markSeen(game.id, card);
-  }, [phase, card, game.id]);
+    if (phase === 'play') markSeen(game.id, setup.level, card);
+  }, [phase, card, game.id, setup.level]);
 
   // Locking the phone or switching apps mid-turn stops the clock.
   useEffect(() => {
@@ -74,7 +77,7 @@ function Match({ game }: { game: GameInfo }) {
   }, [phase]);
 
   const start = (rematch = false) =>
-    dispatch({ type: 'start', deck: buildDeck(game.id), rematch });
+    dispatch({ type: 'start', deck: buildDeck(game.id, setup.level), rematch });
 
   const mark = (result: MarkResult) => {
     play(result === 'got' ? 'good' : result === 'skip' ? 'skip' : 'bad');
@@ -87,6 +90,7 @@ function Match({ game }: { game: GameInfo }) {
         game={game}
         names={names}
         turns={setup.turns}
+        level={setup.level}
         onStart={() => start()}
       />
     );
@@ -123,18 +127,20 @@ function Match({ game }: { game: GameInfo }) {
             }}
           />
         )}
-        {phase === 'play' && game.id === 'mathal' && (
+        {phase === 'play' && isRevealGame(game.id) && (
           <SayingTurn
             key={state.turn}
             state={state}
+            level={setup.level}
             onReveal={() => dispatch({ type: 'reveal' })}
             onMark={mark}
           />
         )}
-        {phase === 'play' && game.id !== 'mathal' && (
+        {phase === 'play' && !isRevealGame(game.id) && (
           <TimedTurn
             key={state.turn}
             state={state}
+            level={setup.level}
             paused={paused}
             onMark={mark}
             onTimeUp={() => {
@@ -146,6 +152,7 @@ function Match({ game }: { game: GameInfo }) {
         {phase === 'turnEnd' && (
           <TurnEnd
             state={state}
+            level={setup.level}
             names={names}
             onNext={() => dispatch({ type: 'next' })}
           />
@@ -209,8 +216,10 @@ function HowTo({
   game,
   names,
   turns,
+  level,
   onStart,
 }: {
+  level: Level;
   game: GameInfo;
   names: [string, string];
   turns: number;
@@ -253,7 +262,8 @@ function HowTo({
           ))}
         </ol>
         <p className="mt-6 font-semibold" data-testid="text-match-summary">
-          {names[0]} ضد {names[1]}، {turnsText(turns)} لكل فريق.
+          {names[0]} ضد {names[1]}، {turnsText(turns)} لكل فريق، مستوى{' '}
+          {LEVELS.find((item) => item.id === level)?.name}.
         </p>
         <div className="mt-auto pt-6 md:mt-0">
           <button
@@ -307,7 +317,7 @@ function PassScreen({
           data-testid="button-ready"
           className={btn('red', 'mt-7 w-full text-xl')}
         >
-          {game.id === 'mathal' ? 'التلفون معنا، يلا' : 'التلفون معي، اكشف'}
+          {isRevealGame(game.id) ? 'التلفون معنا، يلا' : 'التلفون معي، اكشف'}
         </button>
       </div>
     </div>
@@ -329,22 +339,34 @@ function useSingleTap(onMark: (result: MarkResult) => void) {
 
 function SayingTurn({
   state,
+  level,
   onReveal,
   onMark,
 }: {
   state: MatchState;
+  level: Level;
   onReveal: () => void;
   onMark: (result: MarkResult) => void;
 }) {
   const tap = useSingleTap(onMark);
-  const saying = sayings[currentCard(state)];
+  const card = currentCard(state);
+  const isQuiz = state.game === 'quiz';
+  const saying = isQuiz
+    ? {
+        start: POOLS.quiz[level][card].question,
+        end: POOLS.quiz[level][card].answer,
+      }
+    : POOLS.mathal[level][card];
+  const size = isQuiz
+    ? 'text-[clamp(2rem,8vw,3rem)]'
+    : 'text-[clamp(2.5rem,11vw,3.75rem)]';
   const number = state.log.length + 1;
 
   return (
     <>
       <div className="flex items-center justify-between gap-4 font-semibold">
         <span data-testid="text-progress">
-          المثل {digits(number)} من {digits(SAYINGS_PER_TURN)}
+          {isQuiz ? 'السؤال' : 'المثل'} {digits(number)} من {digits(SAYINGS_PER_TURN)}
         </span>
         <span className="flex gap-1.5" aria-hidden="true">
           {Array.from({ length: SAYINGS_PER_TURN }, (_, i) => (
@@ -368,15 +390,18 @@ function SayingTurn({
         aria-live="polite"
       >
         <p
-          className="font-display text-[clamp(2.5rem,11vw,3.75rem)] !leading-tight"
+          className={cn('font-display !leading-tight', size)}
           data-testid="text-saying-start"
         >
           {saying.start}
-          {!state.revealed && '...'}
+          {!state.revealed && !isQuiz && '...'}
         </p>
         {state.revealed && (
           <p
-            className="font-display pop-in mt-4 text-[clamp(2.5rem,11vw,3.75rem)] !leading-tight text-primary"
+            className={cn(
+              'font-display pop-in mt-4 !leading-tight text-primary',
+              size,
+            )}
             data-testid="text-saying-end"
           >
             {saying.end}
@@ -412,7 +437,7 @@ function SayingTurn({
           data-testid="button-reveal"
           className={btn('sun', 'min-h-20 text-xl')}
         >
-          جاوبتوا؟ اكشفوا الباقي
+          {isQuiz ? 'جاوبتوا؟ اكشفوا الجواب' : 'جاوبتوا؟ اكشفوا الباقي'}
         </button>
       )}
     </>
@@ -421,11 +446,13 @@ function SayingTurn({
 
 function TimedTurn({
   state,
+  level,
   paused,
   onMark,
   onTimeUp,
 }: {
   state: MatchState;
+  level: Level;
   paused: boolean;
   onMark: (result: MarkResult) => void;
   onTimeUp: () => void;
@@ -453,14 +480,14 @@ function TimedTurn({
               className="font-display break-words text-[clamp(3rem,14vw,4.5rem)]"
               data-testid="text-secret-word"
             >
-              {secretWords[card].word}
+              {POOLS.ihki[level][card].word}
             </p>
             <p className="mt-5 flex items-center justify-center gap-2 font-bold text-primary">
               <Ban className="size-5" strokeWidth={3} aria-hidden="true" />
               ممنوع تحكي
             </p>
             <ul className="mt-2 flex flex-wrap justify-center gap-x-6 gap-y-1 text-2xl font-semibold">
-              {secretWords[card].banned.map((word) => (
+              {POOLS.ihki[level][card].banned.map((word) => (
                 <li key={word}>{word}</li>
               ))}
             </ul>
@@ -474,7 +501,7 @@ function TimedTurn({
               className="font-display mt-3 text-[clamp(2.25rem,10vw,3.5rem)] !leading-tight"
               data-testid="text-situation"
             >
-              {situations[card]}
+              {POOLS.maththil[level][card]}
             </p>
           </>
         )}
@@ -526,10 +553,12 @@ const RESULT_LABEL: Record<MarkResult, string> = {
 
 function TurnEnd({
   state,
+  level,
   names,
   onNext,
 }: {
   state: MatchState;
+  level: Level;
   names: [string, string];
   onNext: () => void;
 }) {
@@ -548,7 +577,7 @@ function TurnEnd({
     <>
       <div className="pt-4 text-center">
         <p className="text-xl font-semibold">
-          {state.game === 'mathal' ? 'خلص دوركم!' : 'خلص الوقت، وخلص الشاي!'}
+          {isRevealGame(state.game) ? 'خلص دوركم!' : 'خلص الوقت، وخلص الشاي!'}
         </p>
         <h1
           className="font-display mt-2 text-6xl text-background"
@@ -573,7 +602,7 @@ function TurnEnd({
                 data-testid={`row-result-${index}`}
               >
                 <span className="font-semibold">
-                  {cardTitle(state.game, item.card)}
+                  {cardTitle(state.game, level, item.card)}
                 </span>
                 <span
                   className={cn(

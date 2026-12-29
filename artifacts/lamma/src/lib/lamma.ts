@@ -1,6 +1,32 @@
-import { sayings, secretWords, situations } from '@/data/content';
+import {
+  easyQuestions,
+  hardQuestions,
+  hardSayings,
+  hardSecretWords,
+  hardSituations,
+  sayings,
+  secretWords,
+  situations,
+} from '@/data/content';
 
-export type GameId = 'mathal' | 'maththil' | 'ihki';
+export type GameId = 'mathal' | 'maththil' | 'ihki' | 'quiz';
+export type Level = 'easy' | 'hard';
+
+export const LEVELS: { id: Level; name: string }[] = [
+  { id: 'easy', name: 'سهل' },
+  { id: 'hard', name: 'صعب' },
+];
+
+/** Games where the team answers aloud, then reveals. */
+export const isRevealGame = (game: GameId) =>
+  game === 'mathal' || game === 'quiz';
+
+export const POOLS = {
+  mathal: { easy: sayings, hard: hardSayings },
+  maththil: { easy: situations, hard: hardSituations },
+  ihki: { easy: secretWords, hard: hardSecretWords },
+  quiz: { easy: easyQuestions, hard: hardQuestions },
+};
 export type TeamIndex = 0 | 1;
 export type MarkResult = 'got' | 'wrong' | 'slip' | 'skip';
 
@@ -16,7 +42,7 @@ export interface GameInfo {
 
 export const SAYINGS_PER_TURN = 5;
 export const TURN_SECONDS = 60;
-// Three turns each uses 30 sayings, the size of the current list.
+// Three turns each uses 30 cards, within the size of every list.
 export const TURN_OPTIONS = [1, 2, 3];
 
 const image = (name: string) => `${import.meta.env.BASE_URL}images/${name}.jpg`;
@@ -65,6 +91,19 @@ export const GAMES: GameInfo[] = [
     ],
     passHint: 'اللي بده يوصف بس هو اللي بشوف الشاشة. والفريق الثاني يفتّح ذانه.',
   },
+  {
+    id: 'quiz',
+    name: 'سؤال وجواب',
+    tagline: 'من البترا للمريخ. مين الفهمان فيكم؟',
+    image: image('hero-gathering'),
+    imageBg: 'bg-primary',
+    steps: [
+      'واحد من الفريق بقرأ السؤال بصوت عالي.',
+      'الفريق بتشاور وبجاوب قبل ما تكشفوا الجواب.',
+      'خمس أسئلة بكل دور، وكل جواب صح بنقطة.',
+    ],
+    passHint: 'اللي ماسك التلفون بقرأ، والكل بجاوب.',
+  },
 ];
 
 export const findGame = (id: string | undefined) =>
@@ -98,6 +137,7 @@ export interface Setup {
   teamA: string;
   teamB: string;
   turns: number;
+  level: Level;
 }
 
 export const NAME_PAIRS: [string, string][] = [
@@ -112,6 +152,7 @@ export const DEFAULT_SETUP: Setup = {
   teamA: NAME_PAIRS[0][0],
   teamB: NAME_PAIRS[0][1],
   turns: 2,
+  level: 'easy',
 };
 
 const STORAGE_KEY = 'lamma-setup';
@@ -134,6 +175,7 @@ export function loadSetup(): Setup {
       turns: TURN_OPTIONS.includes(Number(saved.turns))
         ? Number(saved.turns)
         : DEFAULT_SETUP.turns,
+      level: saved.level === 'hard' ? 'hard' : 'easy',
     };
   } catch {
     return DEFAULT_SETUP;
@@ -156,17 +198,13 @@ export function saveSetup(setup: Setup) {
 
 /* ---------- Decks ---------- */
 
-const deckSizes: Record<GameId, number> = {
-  mathal: sayings.length,
-  maththil: situations.length,
-  ihki: secretWords.length,
-};
+const seen = new Map<string, Set<number>>();
 
-const seen: Record<GameId, Set<number>> = {
-  mathal: new Set(),
-  maththil: new Set(),
-  ihki: new Set(),
-};
+function seenFor(game: GameId, level: Level): Set<number> {
+  const key = `${game}-${level}`;
+  if (!seen.has(key)) seen.set(key, new Set());
+  return seen.get(key)!;
+}
 
 function shuffle(items: number[]): number[] {
   const result = [...items];
@@ -178,20 +216,27 @@ function shuffle(items: number[]): number[] {
 }
 
 /** Full shuffled deck: cards not seen in earlier matches come first. */
-export function buildDeck(game: GameId): number[] {
-  const all = Array.from({ length: deckSizes[game] }, (_, i) => i);
+export function buildDeck(game: GameId, level: Level): number[] {
+  const used = seenFor(game, level);
+  const all = Array.from({ length: POOLS[game][level].length }, (_, i) => i);
   return [
-    ...shuffle(all.filter((i) => !seen[game].has(i))),
-    ...shuffle(all.filter((i) => seen[game].has(i))),
+    ...shuffle(all.filter((i) => !used.has(i))),
+    ...shuffle(all.filter((i) => used.has(i))),
   ];
 }
 
-export const markSeen = (game: GameId, card: number) => seen[game].add(card);
+export const markSeen = (game: GameId, level: Level, card: number) =>
+  seenFor(game, level).add(card);
 
-export function cardTitle(game: GameId, card: number): string {
-  if (game === 'mathal') return `${sayings[card].start} ${sayings[card].end}`;
-  if (game === 'maththil') return situations[card];
-  return secretWords[card].word;
+export function cardTitle(game: GameId, level: Level, card: number): string {
+  if (game === 'mathal') {
+    const { start, end } = POOLS.mathal[level][card];
+    return `${start} ${end}`;
+  }
+  if (game === 'maththil') return POOLS.maththil[level][card];
+  if (game === 'ihki') return POOLS.ihki[level][card].word;
+  const { question, answer } = POOLS.quiz[level][card];
+  return `${question} ${answer}`;
 }
 
 /* ---------- Sound ---------- */

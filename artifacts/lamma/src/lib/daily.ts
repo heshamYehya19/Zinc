@@ -1,4 +1,4 @@
-import { dailyExpressions, dailyWords } from '@/data/daily';
+import { dailyExpressions, dailyQuestions, dailyWords } from '@/data/daily';
 
 const START = Date.UTC(2026, 11, 29); // first puzzle
 
@@ -33,7 +33,11 @@ export function getPuzzle(date: string) {
     scrambled = shuffle(letters, day + k);
   }
   const e = dailyExpressions[wrap(day, dailyExpressions.length)];
+  const q = dailyQuestions[wrap(day, dailyQuestions.length)];
   return {
+    question: q.question,
+    questionAnswer: q.correct,
+    questionOptions: shuffle([q.correct, ...q.wrong], day + 13),
     number: day + 1,
     word,
     hint,
@@ -48,6 +52,8 @@ export interface DayResult {
   wordSolved: boolean;
   wordTries: number;
   expressionCorrect: boolean;
+  /** Missing on days finished before the question was added. */
+  questionCorrect?: boolean;
 }
 
 export const MAX_WORD_TRIES = 3;
