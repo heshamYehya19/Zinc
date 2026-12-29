@@ -10,22 +10,16 @@ import {
 } from '@/data/content';
 
 export type GameId = 'mathal' | 'maththil' | 'ihki' | 'quiz';
-export type Level = 'easy' | 'hard';
-
-export const LEVELS: { id: Level; name: string }[] = [
-  { id: 'easy', name: 'سهل' },
-  { id: 'hard', name: 'صعب' },
-];
-
 /** Games where the team answers aloud, then reveals. */
 export const isRevealGame = (game: GameId) =>
   game === 'mathal' || game === 'quiz';
 
+// Easier and harder cards are shuffled together.
 export const POOLS = {
-  mathal: { easy: sayings, hard: hardSayings },
-  maththil: { easy: situations, hard: hardSituations },
-  ihki: { easy: secretWords, hard: hardSecretWords },
-  quiz: { easy: easyQuestions, hard: hardQuestions },
+  mathal: [...sayings, ...hardSayings],
+  maththil: [...situations, ...hardSituations],
+  ihki: [...secretWords, ...hardSecretWords],
+  quiz: [...easyQuestions, ...hardQuestions],
 };
 export type TeamIndex = 0 | 1;
 export type MarkResult = 'got' | 'wrong' | 'slip' | 'skip';
@@ -137,7 +131,6 @@ export interface Setup {
   teamA: string;
   teamB: string;
   turns: number;
-  level: Level;
 }
 
 export const NAME_PAIRS: [string, string][] = [
@@ -152,7 +145,6 @@ export const DEFAULT_SETUP: Setup = {
   teamA: NAME_PAIRS[0][0],
   teamB: NAME_PAIRS[0][1],
   turns: 2,
-  level: 'easy',
 };
 
 const STORAGE_KEY = 'lamma-setup';
@@ -175,7 +167,6 @@ export function loadSetup(): Setup {
       turns: TURN_OPTIONS.includes(Number(saved.turns))
         ? Number(saved.turns)
         : DEFAULT_SETUP.turns,
-      level: saved.level === 'hard' ? 'hard' : 'easy',
     };
   } catch {
     return DEFAULT_SETUP;
@@ -198,10 +189,9 @@ export function saveSetup(setup: Setup) {
 
 /* ---------- Decks ---------- */
 
-const seen = new Map<string, Set<number>>();
+const seen = new Map<GameId, Set<number>>();
 
-function seenFor(game: GameId, level: Level): Set<number> {
-  const key = `${game}-${level}`;
+function seenFor(key: GameId): Set<number> {
   if (!seen.has(key)) seen.set(key, new Set());
   return seen.get(key)!;
 }
@@ -216,26 +206,26 @@ function shuffle(items: number[]): number[] {
 }
 
 /** Full shuffled deck: cards not seen in earlier matches come first. */
-export function buildDeck(game: GameId, level: Level): number[] {
-  const used = seenFor(game, level);
-  const all = Array.from({ length: POOLS[game][level].length }, (_, i) => i);
+export function buildDeck(game: GameId): number[] {
+  const used = seenFor(game);
+  const all = Array.from({ length: POOLS[game].length }, (_, i) => i);
   return [
     ...shuffle(all.filter((i) => !used.has(i))),
     ...shuffle(all.filter((i) => used.has(i))),
   ];
 }
 
-export const markSeen = (game: GameId, level: Level, card: number) =>
-  seenFor(game, level).add(card);
+export const markSeen = (game: GameId, card: number) =>
+  seenFor(game).add(card);
 
-export function cardTitle(game: GameId, level: Level, card: number): string {
+export function cardTitle(game: GameId, card: number): string {
   if (game === 'mathal') {
-    const { start, end } = POOLS.mathal[level][card];
+    const { start, end } = POOLS.mathal[card];
     return `${start} ${end}`;
   }
-  if (game === 'maththil') return POOLS.maththil[level][card];
-  if (game === 'ihki') return POOLS.ihki[level][card].word;
-  const { question, answer } = POOLS.quiz[level][card];
+  if (game === 'maththil') return POOLS.maththil[card];
+  if (game === 'ihki') return POOLS.ihki[card].word;
+  const { question, answer } = POOLS.quiz[card];
   return `${question} ${answer}`;
 }
 

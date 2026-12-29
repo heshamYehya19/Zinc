@@ -473,7 +473,7 @@ export const secretWords: { word: string; banned: string[] }[] = [
   {"word": "سماق", "banned": ["أحمر", "حامض", "مسخن", "زعتر"]}
 ];
 
-/* مستوى صعب */
+/* أوراق أصعب، بتنخلط مع الباقي */
 
 export const hardSayings: { start: string; end: string }[] = [
   {

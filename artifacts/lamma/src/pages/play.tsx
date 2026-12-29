@@ -17,10 +17,8 @@ import {
 import { useWakeLock } from '@/hooks/use-wake-lock';
 import {
   HERO_IMAGE,
-  LEVELS,
   POOLS,
   isRevealGame,
-  type Level,
   SAYINGS_PER_TURN,
   TURN_SECONDS,
   WIN_IMAGE,
@@ -63,8 +61,8 @@ function Match({ game }: { game: GameInfo }) {
   }, [phase]);
 
   useEffect(() => {
-    if (phase === 'play') markSeen(game.id, setup.level, card);
-  }, [phase, card, game.id, setup.level]);
+    if (phase === 'play') markSeen(game.id, card);
+  }, [phase, card, game.id]);
 
   // Locking the phone or switching apps mid-turn stops the clock.
   useEffect(() => {
@@ -77,7 +75,7 @@ function Match({ game }: { game: GameInfo }) {
   }, [phase]);
 
   const start = (rematch = false) =>
-    dispatch({ type: 'start', deck: buildDeck(game.id, setup.level), rematch });
+    dispatch({ type: 'start', deck: buildDeck(game.id), rematch });
 
   const mark = (result: MarkResult) => {
     play(result === 'got' ? 'good' : result === 'skip' ? 'skip' : 'bad');
@@ -90,7 +88,6 @@ function Match({ game }: { game: GameInfo }) {
         game={game}
         names={names}
         turns={setup.turns}
-        level={setup.level}
         onStart={() => start()}
       />
     );
@@ -131,8 +128,7 @@ function Match({ game }: { game: GameInfo }) {
           <SayingTurn
             key={state.turn}
             state={state}
-            level={setup.level}
-            onReveal={() => dispatch({ type: 'reveal' })}
+                onReveal={() => dispatch({ type: 'reveal' })}
             onMark={mark}
           />
         )}
@@ -140,8 +136,7 @@ function Match({ game }: { game: GameInfo }) {
           <TimedTurn
             key={state.turn}
             state={state}
-            level={setup.level}
-            paused={paused}
+                paused={paused}
             onMark={mark}
             onTimeUp={() => {
               play('end');
@@ -152,8 +147,7 @@ function Match({ game }: { game: GameInfo }) {
         {phase === 'turnEnd' && (
           <TurnEnd
             state={state}
-            level={setup.level}
-            names={names}
+                names={names}
             onNext={() => dispatch({ type: 'next' })}
           />
         )}
@@ -216,10 +210,8 @@ function HowTo({
   game,
   names,
   turns,
-  level,
   onStart,
 }: {
-  level: Level;
   game: GameInfo;
   names: [string, string];
   turns: number;
@@ -262,8 +254,7 @@ function HowTo({
           ))}
         </ol>
         <p className="mt-6 font-semibold" data-testid="text-match-summary">
-          {names[0]} ضد {names[1]}، {turnsText(turns)} لكل فريق، مستوى{' '}
-          {LEVELS.find((item) => item.id === level)?.name}.
+          {names[0]} ضد {names[1]}، {turnsText(turns)} لكل فريق.
         </p>
         <div className="mt-auto pt-6 md:mt-0">
           <button
@@ -339,12 +330,10 @@ function useSingleTap(onMark: (result: MarkResult) => void) {
 
 function SayingTurn({
   state,
-  level,
   onReveal,
   onMark,
 }: {
   state: MatchState;
-  level: Level;
   onReveal: () => void;
   onMark: (result: MarkResult) => void;
 }) {
@@ -353,10 +342,10 @@ function SayingTurn({
   const isQuiz = state.game === 'quiz';
   const saying = isQuiz
     ? {
-        start: POOLS.quiz[level][card].question,
-        end: POOLS.quiz[level][card].answer,
+        start: POOLS.quiz[card].question,
+        end: POOLS.quiz[card].answer,
       }
-    : POOLS.mathal[level][card];
+    : POOLS.mathal[card];
   const size = isQuiz
     ? 'text-[clamp(2rem,8vw,3rem)]'
     : 'text-[clamp(2.5rem,11vw,3.75rem)]';
@@ -446,13 +435,11 @@ function SayingTurn({
 
 function TimedTurn({
   state,
-  level,
   paused,
   onMark,
   onTimeUp,
 }: {
   state: MatchState;
-  level: Level;
   paused: boolean;
   onMark: (result: MarkResult) => void;
   onTimeUp: () => void;
@@ -480,14 +467,14 @@ function TimedTurn({
               className="font-display break-words text-[clamp(3rem,14vw,4.5rem)]"
               data-testid="text-secret-word"
             >
-              {POOLS.ihki[level][card].word}
+              {POOLS.ihki[card].word}
             </p>
             <p className="mt-5 flex items-center justify-center gap-2 font-bold text-primary">
               <Ban className="size-5" strokeWidth={3} aria-hidden="true" />
               ممنوع تحكي
             </p>
             <ul className="mt-2 flex flex-wrap justify-center gap-x-6 gap-y-1 text-2xl font-semibold">
-              {POOLS.ihki[level][card].banned.map((word) => (
+              {POOLS.ihki[card].banned.map((word) => (
                 <li key={word}>{word}</li>
               ))}
             </ul>
@@ -501,7 +488,7 @@ function TimedTurn({
               className="font-display mt-3 text-[clamp(2.25rem,10vw,3.5rem)] !leading-tight"
               data-testid="text-situation"
             >
-              {POOLS.maththil[level][card]}
+              {POOLS.maththil[card]}
             </p>
           </>
         )}
@@ -553,12 +540,10 @@ const RESULT_LABEL: Record<MarkResult, string> = {
 
 function TurnEnd({
   state,
-  level,
   names,
   onNext,
 }: {
   state: MatchState;
-  level: Level;
   names: [string, string];
   onNext: () => void;
 }) {
@@ -602,7 +587,7 @@ function TurnEnd({
                 data-testid={`row-result-${index}`}
               >
                 <span className="font-semibold">
-                  {cardTitle(state.game, level, item.card)}
+                  {cardTitle(state.game, item.card)}
                 </span>
                 <span
                   className={cn(
